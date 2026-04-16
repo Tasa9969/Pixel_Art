@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pixel Art Editor</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --panel: #ffffff;
+      --line: #d8e0ea;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --accent: #2563eb;
+      --accent-2: #1d4ed8;
+      --danger: #dc2626;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+      --radius: 18px;
+      --cell-size: 24px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body { min-height: 100vh; }
+    button, input, select { font: inherit; }
+
+    .app {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 320px minmax(0, 1fr) 320px;
+      gap: 16px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 16px 18px 10px;
+      border-bottom: 1px solid #eef2f7;
+    }
+
+    .panel-title {
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-sub {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .panel-body {
+      padding: 16px 18px 18px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .section {
+      display: grid;
+      gap: 10px;
+    }
+
+    .section label.title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .grid-2, .grid-3, .grid-6 {
+      display: grid;
+      gap: 8px;
+    }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: 0.15s ease;
+      font-weight: 600;
+    }
+
+    .btn:hover { transform: translateY(-1px); border-color: #bfc9d8; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.primary:hover { background: var(--accent-2); border-color: var(--accent-2); }
+    .btn.danger { color: var(--danger); }
+    .btn.active { background: #e8f0ff; border-color: #9cc0ff; color: #1746a2; }
+    .btn.small { padding: 8px 10px; font-size: 13px; }
+    .btn.icon { padding: 8px 10px; width: 40px; }
+
+    .input, .select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .row.between { justify-content: space-between; }
+
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .palette-color {
+      height: 34px;
+      border-radius: 12px;
+      border: 2px solid #fff;
+      cursor: pointer;
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08);
+    }
+
+    .palette-color.active {
+      outline: 2px solid #111827;
+      outline-offset: 1px;
+    }
+
+    .canvas-wrap {
+      padding: 16px;
+      overflow: auto;
+    }
+
+    .canvas-shell {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px;
+      overflow: auto;
+      min-height: 640px;
+    }
+
+    .board {
+      display: grid;
+      user-select: none;
+      touch-action: none;
+      width: max-content;
+      background: #fff;
+    }
+
+    .cell {
+      width: var(--cell-size);
+      height: var(--cell-size);
+      border: 1px solid #e2e8f0;
+      padding: 0;
+      margin: 0;
+      cursor: crosshair;
+      background-size: 10px 10px;
+      background-image:
+        linear-gradient(45deg, #f8fafc 25%, #e2e8f0 25%, #e2e8f0 50%, #f8fafc 50%, #f8fafc 75%, #e2e8f0 75%, #e2e8f0 100%);
+    }
+
+    .cell.no-grid {
+      border-color: transparent;
+    }
+
+    .list {
+      display: grid;
+      gap: 10px;
+      max-height: 280px;
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .item {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px;
+      background: #f8fafc;
+      display: grid;
+      gap: 8px;
+    }
+
+    .item.active {
+      border-color: #8fb2ff;
+      background: #eef4ff;
+    }
+
+    .item-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .item-row-3 {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .divider {
+      border-top: 1px solid #eef2f7;
+      margin: 2px 0;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .footer-note {
+      text-align: center;
+      color: var(--muted);
+      padding: 0 18px 18px;
+      font-size: 12px;
+    }
+
+    @media (max-width: 1180px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+      .canvas-shell {
+        min-height: 420px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">🎨 Pixel Art Editor</div>
+        <div class="panel-sub">単一HTMLで動く、GitHub Pages向けの軽量版</div>
+      </div>
+      <div class="panel-body">
+        <div class="section">
+          <label class="title">ツール</label>
+          <div class="grid-3">
+            <button class="btn active" data-tool="pen">✏️ ペン</button>
+            <button class="btn" data-tool="eraser">🧽 消しゴム</button>
+            <button class="btn" data-tool="eyedropper">🧪 スポイト</button>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="row between">
+            <label class="title">カラー</label>
+            <input id="colorPicker" type="color" value="#2563eb" />
+          </div>
+          <div id="palette" class="grid-6"></div>
+        </div>
+
+        <div class="section">
+          <label class="title">キャンバスサイズ</label>
+          <div class="grid-2">
+            <div>
+              <div class="hint">幅</div>
+              <input id="gridWidth" class="input" type="number" min="1" max="128" value="16" />
+            </div>
+            <div>
+              <div class="hint">高さ</div>
+              <input id="gridHeight" class="input" type="number" min="1" max="128" value="16" />
+            </div>
+          </div>
+          <button id="applySize" class="btn">サイズ適用</button>
+        </div>
+
+        <div class="section">
+          <div class="row between">
+            <label class="title">セル表示サイズ</label>
+            <span id="cellSizeLabel" class="hint">24px</span>
+          </div>
+          <input id="cellSize" type="range" min="10" max="40" value="24" />
+        </div>
+
+        <div class="section">
+          <div class="grid-2">
+            <button id="undoBtn" class="btn">↶ Undo</button>
+            <button id="redoBtn" class="btn">↷ Redo</button>
+            <button id="flipHBtn" class="btn">↔ 左右反転</button>
+            <button id="flipVBtn" class="btn">↕ 上下反転</button>
+            <button id="clearLayerBtn" class="btn danger">🗑 レイヤー消去</button>
+            <button id="exportBtn" class="btn primary">📦 PNG出力</button>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="row between">
+            <label class="title">表示オプション</label>
+            <label class="row hint"><input id="showGrid" type="checkbox" checked /> グリッド</label>
+          </div>
+          <div class="row between">
+            <span class="hint">PNG拡大率</span>
+            <span id="exportScaleLabel" class="hint">x16</span>
+          </div>
+          <input id="exportScale" type="range" min="4" max="48" value="16" />
+        </div>
+      </div>
+      <div class="footer-note">保存はPNG出力。読み込み機能は未搭載です。</div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">🧩 キャンバス</div>
+        <div id="canvasMeta" class="panel-sub">16 × 16 / visible layers 1</div>
+      </div>
+      <div class="canvas-wrap">
+        <div class="canvas-shell">
+          <div id="board" class="board"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">🗂 レイヤーとグループ</div>
+        <div class="panel-sub">グループ単位で表示管理、レイヤー単位で編集</div>
+      </div>
+      <div class="panel-body">
+        <div class="grid-2">
+          <button id="addLayerBtn" class="btn primary">＋ レイヤー追加</button>
+          <button id="addGroupBtn" class="btn">＋ グループ追加</button>
+        </div>
+
+        <div class="section">
+          <label class="title">グループ</label>
+          <div id="groupsList" class="list"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="section">
+          <label class="title">レイヤー</label>
+          <div id="layersList" class="list" style="max-height: 420px;"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <canvas id="exportCanvas" style="display:none"></canvas>
+
+  <script>
+    const DEFAULT_COLORS = [
+      '#000000', '#ffffff', '#ef4444', '#f97316', '#eab308', '#22c55e',
+      '#06b6d4', '#2563eb', '#7c3aed', '#ec4899', '#6b7280', '#cbd5e1'
+    ];
+
+    const TOOL = {
+      PEN: 'pen',
+      ERASER: 'eraser',
+      EYEDROPPER: 'eyedropper'
+    };
+
+    const state = {
+      gridWidth: 16,
+      gridHeight: 16,
+      cellSize: 24,
+      currentColor: '#2563eb',
+      tool: TOOL.PEN,
+      showGrid: true,
+      exportScale: 16,
+      isDrawing: false,
+      activeLayerId: null,
+      groups: [
+        { id: 'ungrouped', name: 'Ungrouped', visible: true }
+      ],
+      layers: [],
+      history: [],
+      historyIndex: -1
+    };
+
+    const el = {
+      board: document.getElementById('board'),
+      palette: document.getElementById('palette'),
+      colorPicker: document.getElementById('colorPicker'),
+      gridWidth: document.getElementById('gridWidth'),
+      gridHeight: document.getElementById('gridHeight'),
+      applySize: document.getElementById('applySize'),
+      cellSize: document.getElementById('cellSize'),
+      cellSizeLabel: document.getElementById('cellSizeLabel'),
+      exportScale: document.getElementById('exportScale'),
+      exportScaleLabel: document.getElementById('exportScaleLabel'),
+      showGrid: document.getElementById('showGrid'),
+      canvasMeta: document.getElementById('canvasMeta'),
+      groupsList: document.getElementById('groupsList'),
+      layersList: document.getElementById('layersList'),
+      exportCanvas: document.getElementById('exportCanvas'),
+      undoBtn: document.getElementById('undoBtn'),
+      redoBtn: document.getElementById('redoBtn'),
+      flipHBtn: document.getElementById('flipHBtn'),
+      flipVBtn: document.getElementById('flipVBtn'),
+      clearLayerBtn: document.getElementById('clearLayerBtn'),
+      exportBtn: document.getElementById('exportBtn'),
+      addLayerBtn: document.getElementById('addLayerBtn'),
+      addGroupBtn: document.getElementById('addGroupBtn'),
+      toolButtons: Array.from(document.querySelectorAll('[data-tool]'))
+    };
+
+    function uid(prefix) {
+      return prefix + '-' + Math.random().toString(36).slice(2) + '-' + Date.now();
+    }
+
+    function createBlankPixels(w, h) {
+      return Array.from({ length: h }, () => Array.from({ length: w }, () => null));
+    }
+
+    function clonePixels(pixels) {
+      return pixels.map(row => [...row]);
+    }
+
+    function resizePixels(pixels, newW, newH) {
+      const next = createBlankPixels(newW, newH);
+      const h = Math.min(newH, pixels.length);
+      const w = Math.min(newW, pixels[0] ? pixels[0].length : 0);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          next[y][x] = pixels[y][x];
+        }
+      }
+      return next;
+    }
+
+    function createLayer(name) {
+      return {
+        id: uid('layer'),
+        name,
+        visible: true,
+        groupId: 'ungrouped',
+        pixels: createBlankPixels(state.gridWidth, state.gridHeight)
+      };
+    }
+
+    function getActiveLayer() {
+      return state.layers.find(layer => layer.id === state.activeLayerId) || state.layers[0];
+    }
+
+    function visibleGroupSet() {
+      return new Set(state.groups.filter(g => g.visible).map(g => g.id));
+    }
+
+    function mergedPixels() {
+      const out = createBlankPixels(state.gridWidth, state.gridHeight);
+      const groupSet = visibleGroupSet();
+      for (const layer of state.layers) {
+        if (!layer.visible) continue;
+        if (!groupSet.has(layer.groupId)) continue;
+        for (let y = 0; y < state.gridHeight; y++) {
+          for (let x = 0; x < state.gridWidth; x++) {
+            const px = layer.pixels[y][x];
+            if (px) out[y][x] = px;
+          }
+        }
+      }
+      return out;
+    }
+
+    function snapshot() {
+      return JSON.stringify({
+        gridWidth: state.gridWidth,
+        gridHeight: state.gridHeight,
+        cellSize: state.cellSize,
+        currentColor: state.currentColor,
+        tool: state.tool,
+        showGrid: state.showGrid,
+        exportScale: state.exportScale,
+        activeLayerId: state.activeLayerId,
+        groups: structuredClone(state.groups),
+        layers: structuredClone(state.layers)
+      });
+    }
+
+    function restore(json) {
+      const s = JSON.parse(json);
+      state.gridWidth = s.gridWidth;
+      state.gridHeight = s.gridHeight;
+      state.cellSize = s.cellSize;
+      state.currentColor = s.currentColor;
+      state.tool = s.tool;
+      state.showGrid = s.showGrid;
+      state.exportScale = s.exportScale;
+      state.activeLayerId = s.activeLayerId;
+      state.groups = s.groups;
+      state.layers = s.layers;
+      syncInputs();
+      renderAll();
+    }
+
+    function pushHistory() {
+      const snap = snapshot();
+      if (state.history[state.historyIndex] === snap) return;
+      state.history = state.history.slice(0, state.historyIndex + 1);
+      state.history.push(snap);
+      if (state.history.length > 100) state.history.shift();
+      state.historyIndex = state.history.length - 1;
+      updateHistoryButtons();
+    }
+
+    function undo() {
+      if (state.historyIndex <= 0) return;
+      state.historyIndex -= 1;
+      restore(state.history[state.historyIndex]);
+      updateHistoryButtons();
+    }
+
+    function redo() {
+      if (state.historyIndex >= state.history.length - 1) return;
+      state.historyIndex += 1;
+      restore(state.history[state.historyIndex]);
+      updateHistoryButtons();
+    }
+
+    function updateHistoryButtons() {
+      el.undoBtn.disabled = state.historyIndex <= 0;
+      el.redoBtn.disabled = state.historyIndex >= state.history.length - 1;
+    }
+
+    function syncInputs() {
+      el.gridWidth.value = state.gridWidth;
+      el.gridHeight.value = state.gridHeight;
+      el.colorPicker.value = state.currentColor;
+      el.cellSize.value = state.cellSize;
+      el.exportScale.value = state.exportScale;
+      el.showGrid.checked = state.showGrid;
+      el.cellSizeLabel.textContent = state.cellSize + 'px';
+      el.exportScaleLabel.textContent = 'x' + state.exportScale;
+      document.documentElement.style.setProperty('--cell-size', state.cellSize + 'px');
+      el.toolButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.tool === state.tool));
+    }
+
+    function renderPalette() {
+      el.palette.innerHTML = '';
+      DEFAULT_COLORS.forEach(color => {
+        const btn = document.createElement('button');
+        btn.className = 'palette-color' + (color === state.currentColor ? ' active' : '');
+        btn.style.background = color;
+        btn.title = color;
+        btn.addEventListener('click', () => {
+          state.currentColor = color;
+          el.colorPicker.value = color;
+          renderPalette();
+        });
+        el.palette.appendChild(btn);
+      });
+    }
+
+    function renderBoard() {
+      const merged = mergedPixels();
+      el.board.style.gridTemplateColumns = `repeat(${state.gridWidth}, var(--cell-size))`;
+      el.board.innerHTML = '';
+
+      for (let y = 0; y < state.gridHeight; y++) {
+        for (let x = 0; x < state.gridWidth; x++) {
+          const cell = document.createElement('button');
+          cell.className = 'cell' + (state.showGrid ? '' : ' no-grid');
+          const color = merged[y][x];
+          if (color) {
+            cell.style.background = color;
+          }
+          cell.dataset.x = x;
+          cell.dataset.y = y;
+          cell.addEventListener('pointerdown', () => handlePaint(x, y, true));
+          cell.addEventListener('pointerenter', () => {
+            if (state.isDrawing) handlePaint(x, y, false);
+          });
+          el.board.appendChild(cell);
+        }
+      }
+
+      const visibleLayers = state.layers.filter(l => l.visible).length;
+      el.canvasMeta.textContent = `${state.gridWidth} × ${state.gridHeight} / visible layers ${visibleLayers}`;
+    }
+
+    function renderGroups() {
+      el.groupsList.innerHTML = '';
+      state.groups.forEach(group => {
+        const item = document.createElement('div');
+        item.className = 'item';
+
+        const row = document.createElement('div');
+        row.className = 'item-row-3';
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = group.visible;
+        checkbox.addEventListener('change', () => {
+          group.visible = checkbox.checked;
+          pushHistory();
+          renderBoard();
+          renderGroups();
+        });
+
+        const input = document.createElement('input');
+        input.className = 'input';
+        input.value = group.name;
+        input.disabled = group.id === 'ungrouped';
+        input.addEventListener('change', () => {
+          group.name = input.value || group.name;
+          pushHistory();
+          renderGroups();
+          renderLayers();
+        });
+
+        const badge = document.createElement('span');
+        badge.className = 'tag';
+        badge.textContent = group.id === 'ungrouped' ? '固定' : 'group';
+
+        row.appendChild(checkbox);
+        row.appendChild(input);
+        row.appendChild(badge);
+        item.appendChild(row);
+        el.groupsList.appendChild(item);
+      });
+    }
+
+    function renderLayers() {
+      el.layersList.innerHTML = '';
+      const groups = state.groups;
+      [...state.layers].reverse().forEach(layer => {
+        const item = document.createElement('div');
+        item.className = 'item' + (layer.id === state.activeLayerId ? ' active' : '');
+        item.addEventListener('click', () => {
+          state.activeLayerId = layer.id;
+          renderLayers();
+        });
+
+        const top = document.createElement('div');
+        top.className = 'item-row-3';
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = layer.visible;
+        checkbox.addEventListener('click', e => e.stopPropagation());
+        checkbox.addEventListener('change', () => {
+          layer.visible = checkbox.checked;
+          pushHistory();
+          renderBoard();
+          renderLayers();
+        });
+
+        const input = document.createElement('input');
+        input.className = 'input';
+        input.value = layer.name;
+        input.addEventListener('click', e => e.stopPropagation());
+        input.addEventListener('change', () => {
+          layer.name = input.value || layer.name;
+          pushHistory();
+          renderLayers();
+        });
+
+        const remove = document.createElement('button');
+        remove.className = 'btn icon';
+        remove.textContent = '🗑';
+        remove.title = 'レイヤー削除';
+        remove.addEventListener('click', e => {
+          e.stopPropagation();
+          if (state.layers.length === 1) return;
+          state.layers = state.layers.filter(l => l.id !== layer.id);
+          if (state.activeLayerId === layer.id) {
+            state.activeLayerId = state.layers[0].id;
+          }
+          pushHistory();
+          renderAll();
+        });
+
+        top.appendChild(checkbox);
+        top.appendChild(input);
+        top.appendChild(remove);
+
+        const bottom = document.createElement('div');
+        bottom.className = 'item-row';
+
+        const select = document.createElement('select');
+        select.className = 'select';
+        groups.forEach(group => {
+          const option = document.createElement('option');
+          option.value = group.id;
+          option.textContent = group.name;
+          if (group.id === layer.groupId) option.selected = true;
+          select.appendChild(option);
+        });
+        select.addEventListener('click', e => e.stopPropagation());
+        select.addEventListener('change', () => {
+          layer.groupId = select.value;
+          pushHistory();
+          renderBoard();
+        });
+
+        const label = document.createElement('span');
+        label.className = 'tag';
+        label.textContent = layer.id === state.activeLayerId ? 'active' : 'layer';
+
+        bottom.appendChild(select);
+        bottom.appendChild(label);
+
+        item.appendChild(top);
+        item.appendChild(bottom);
+        el.layersList.appendChild(item);
+      });
+    }
+
+    function renderAll() {
+      syncInputs();
+      renderPalette();
+      renderBoard();
+      renderGroups();
+      renderLayers();
+      updateHistoryButtons();
+    }
+
+    function handlePaint(x, y, isStart) {
+      const active = getActiveLayer();
+      if (!active) return;
+      if (isStart) state.isDrawing = true;
+
+      if (state.tool === TOOL.EYEDROPPER) {
+        const sampled = mergedPixels()[y][x];
+        if (sampled) {
+          state.currentColor = sampled;
+          el.colorPicker.value = sampled;
+          renderPalette();
+        }
+        state.tool = TOOL.PEN;
+        syncInputs();
+        state.isDrawing = false;
+        return;
+      }
+
+      const next = clonePixels(active.pixels);
+      next[y][x] = state.tool === TOOL.ERASER ? null : state.currentColor;
+      active.pixels = next;
+      renderBoard();
+    }
+
+    function endDrawing() {
+      if (!state.isDrawing) return;
+      state.isDrawing = false;
+      pushHistory();
+    }
+
+    function applyGridSize() {
+      const newW = Math.max(1, Math.min(128, Number(el.gridWidth.value) || 1));
+      const newH = Math.max(1, Math.min(128, Number(el.gridHeight.value) || 1));
+      state.gridWidth = newW;
+      state.gridHeight = newH;
+      state.layers.forEach(layer => {
+        layer.pixels = resizePixels(layer.pixels, newW, newH);
+      });
+      pushHistory();
+      renderAll();
+    }
+
+    function flipActive(horizontal = true) {
+      const active = getActiveLayer();
+      if (!active) return;
+      if (horizontal) {
+        active.pixels = active.pixels.map(row => [...row].reverse());
+      } else {
+        active.pixels = [...active.pixels].reverse().map(row => [...row]);
+      }
+      pushHistory();
+      renderBoard();
+    }
+
+    function clearActiveLayer() {
+      const active = getActiveLayer();
+      if (!active) return;
+      active.pixels = createBlankPixels(state.gridWidth, state.gridHeight);
+      pushHistory();
+      renderBoard();
+    }
+
+    function exportPng() {
+      const merged = mergedPixels();
+      const canvas = el.exportCanvas;
+      const scale = state.exportScale;
+      canvas.width = state.gridWidth * scale;
+      canvas.height = state.gridHeight * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let y = 0; y < state.gridHeight; y++) {
+        for (let x = 0; x < state.gridWidth; x++) {
+          const color = merged[y][x];
+          if (!color) continue;
+          ctx.fillStyle = color;
+          ctx.fillRect(x * scale, y * scale, scale, scale);
+        }
+      }
+
+      const link = document.createElement('a');
+      link.href = canvas.toDataURL('image/png');
+      link.download = `pixel-art-${state.gridWidth}x${state.gridHeight}.png`;
+      link.click();
+    }
+
+    function addLayer() {
+      const layer = createLayer('Layer ' + (state.layers.length + 1));
+      state.layers.push(layer);
+      state.activeLayerId = layer.id;
+      pushHistory();
+      renderAll();
+    }
+
+    function addGroup() {
+      const group = {
+        id: uid('group'),
+        name: 'Group ' + state.groups.length,
+        visible: true
+      };
+      state.groups.push(group);
+      pushHistory();
+      renderGroups();
+      renderLayers();
+    }
+
+    function bindEvents() {
+      el.toolButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.tool = btn.dataset.tool;
+          syncInputs();
+        });
+      });
+
+      el.colorPicker.addEventListener('input', e => {
+        state.currentColor = e.target.value;
+        renderPalette();
+      });
+
+      el.applySize.addEventListener('click', applyGridSize);
+      el.cellSize.addEventListener('input', e => {
+        state.cellSize = Number(e.target.value);
+        syncInputs();
+        renderBoard();
+      });
+      el.exportScale.addEventListener('input', e => {
+        state.exportScale = Number(e.target.value);
+        syncInputs();
+      });
+      el.showGrid.addEventListener('change', e => {
+        state.showGrid = e.target.checked;
+        renderBoard();
+      });
+
+      el.undoBtn.addEventListener('click', undo);
+      el.redoBtn.addEventListener('click', redo);
+      el.flipHBtn.addEventListener('click', () => flipActive(true));
+      el.flipVBtn.addEventListener('click', () => flipActive(false));
+      el.clearLayerBtn.addEventListener('click', clearActiveLayer);
+      el.exportBtn.addEventListener('click', exportPng);
+      el.addLayerBtn.addEventListener('click', addLayer);
+      el.addGroupBtn.addEventListener('click', addGroup);
+
+      window.addEventListener('pointerup', endDrawing);
+      el.board.addEventListener('pointerleave', endDrawing);
+    }
+
+    function init() {
+      const firstLayer = createLayer('Layer 1');
+      state.layers = [firstLayer];
+      state.activeLayerId = firstLayer.id;
+      bindEvents();
+      pushHistory();
+      renderAll();
+    }
+
+    init();
+  </script>
+</body>
+</html>
